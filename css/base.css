@@ -649,7 +649,9 @@ html.movimento .sobre__acende .palavra.is-acesa {
 }
 
 /* Habilidades: uma fileira de palavras display, separadas por barras azuis. */
+/* overflow-x: clip: as palavras que entram deslizando (shell.js) não criam rolagem lateral. */
 .habilidades {
+  overflow-x: clip;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -706,6 +708,7 @@ html.movimento .sobre__acende .palavra.is-acesa {
 
 /* ---------- Contato ---------- */
 .contato__email-linha {
+  transform-origin: 0 50%;
   max-width: 100%;
 }
 

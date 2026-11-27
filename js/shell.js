@@ -934,20 +934,18 @@
     );
   }
 
-  // Contato: as duas metades do e-mail se afastam um pouco enquanto o rodapé aparece.
+  // Contato: o e-mail gigante sobe junto com a página e encolhe um pouco a
+  // partir da esquerda enquanto o rodapé aparece (as metades nunca se separam).
   function efeitoContato() {
-    var a = document.querySelector(".contato__parte--a");
-    var b = document.querySelector(".contato__parte--b");
-    if (!a || !b) return;
+    var email = document.querySelector(".contato__email-linha");
+    if (!email) return;
     registrar({
       quadro: function (e) {
         var p = e.maxY > 0 ? limitar(e.y / e.maxY, 0, 1) : 0;
-        a.style.translate = p ? (-p * 2.5).toFixed(3) + "vw 0" : "";
-        b.style.translate = p ? (p * 2.5).toFixed(3) + "vw 0" : "";
+        email.style.scale = p ? (1 - p * 0.06).toFixed(4) : "";
       },
       limpar: function () {
-        a.style.translate = "";
-        b.style.translate = "";
+        email.style.scale = "";
       },
     });
   }

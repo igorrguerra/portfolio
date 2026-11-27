@@ -137,3 +137,14 @@ A Revisão 3 (página única, sem navegação) ficou guardada no branch `revisao
 **Scripts:** `js/main.js` sai e entra `js/shell.js` (cabeçalho, rodapé, sobre, contato, etiquetas e cursor opcional). Cada página carrega só o script dela. `documentos.js` precisa funcionar quando só existir `#curriculo` ou só `#certificacoes`.
 
 **Movimento:** a animação forte fica **só no Início**. As outras páginas são calmas e rápidas, sem revelações que escondam conteúdo (nada com opacity 0 esperando observer). Sem loader de tela cheia nas páginas internas.
+
+---
+
+## Revisão 5: rolagem como experiência (sobre a Revisão 4)
+
+O Igor pediu algo "parecido com o do Hamilton e do Lando Norris, com aquelas paradas de puxar a tela e ir aparecendo coisas". A estrutura da Revisão 4 continua valendo: páginas separadas, cabeçalho sticky normal e nenhum efeito no cabeçalho.
+
+- **Rolagem suave:** Lenis 1.1.13, carregado por tag em todas as páginas e só ativo com ponteiro fino e sem reduced motion. O `shell.js` expõe `window.SITE = { lenis, aoRolar(fn) }` e dispara o evento `site:pronto`. Não usar `scroll-behavior: smooth`.
+- **Início:** o grafo do hero se dispersa enquanto o manifesto sobe como cortina e acende palavra por palavra. Depois vêm um placar que conta (calculado do data.js), a faixa horizontal sticky de projetos (só com 1024px ou mais e com movimento), o marquee que acelera com a velocidade da rolagem e o "Vamos conversar" gigante.
+- **Páginas internas:** o título sobe de uma máscara e sai em onda ao rolar. Os cards abrem por linha, com parallax leve. A timeline tem barra de progresso, as credenciais caem no cordão e as palavras do Sobre acendem. O rodapé é revelado por baixo do conteúdo (fora do Início e sem reduced motion).
+- **Regra dos efeitos:** só translate, scale, rotate e clip-path calculados da posição da rolagem, sem observer. Nada começa escondido sem JS, e tudo volta ao estado natural em p=1. Com reduced motion, nada se move e tudo aparece no lugar.
