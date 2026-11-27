@@ -300,7 +300,98 @@
 
   /* ---------- início ---------- */
 
+  /* ---------- rolagem (Revisão 5) ---------- */
+  // Efeitos ligados à rolagem pelo window.SITE do shell.js: só translate,
+  // rotate e scale, e com p = 1 tudo volta ao estado natural. Sem o shell ou
+  // com movimento reduzido, nada roda e a página fica estática.
+
+  // Linha do tempo: o ano entra deslizando da esquerda, o texto sobe, e uma
+  // barra azul desce pela linha vertical acompanhando a leitura.
+  function rolagemLinhaTempo(SITE) {
+    var lista = document.querySelector(".linha-tempo");
+    if (!lista) return;
+    var itens = Array.prototype.slice.call(lista.children);
+
+    SITE.blocos(
+      function () {
+        return itens;
+      },
+      function (li, p) {
+        var ano = li.querySelector(".linha-tempo__ano");
+        var corpo = li.querySelector(".linha-tempo__corpo");
+        var q = 1 - p;
+        if (ano) ano.style.translate = p >= 1 ? "" : (-q * 45).toFixed(2) + "% 0";
+        if (corpo) corpo.style.translate = p >= 1 ? "" : "0 " + (q * 56).toFixed(1) + "px";
+      }
+    );
+
+    // Um <li> escondido dos leitores de tela (o <ol> só aceita <li>), no início
+    // para não mexer no :last-child dos itens.
+    var barra = el("li", { class: "linha-tempo__progresso", "aria-hidden": "true" }, [
+      el("span", { class: "linha-tempo__ponta" }),
+    ]);
+    barra.hidden = !SITE.movimento();
+    lista.insertBefore(barra, lista.firstChild);
+    var ponta = barra.firstChild;
+    var topo = 0;
+    var alto = 1;
+    var ultimo = -1;
+    SITE.registrar({
+      medir: function () {
+        var corpo = lista.querySelector(".linha-tempo__corpo");
+        barra.hidden = !corpo;
+        if (!corpo) return;
+        barra.style.left = corpo.offsetLeft + "px";
+        topo = SITE.topoAbsoluto(lista);
+        alto = lista.offsetHeight || 1;
+        ultimo = -1;
+      },
+      quadro: function (e) {
+        var lido = (e.vh * 0.62 - (topo - e.y)) / alto;
+        var fim = e.maxY > 0 && e.y >= e.maxY - 2 ? 1 : 0;
+        var p = SITE.limitar(Math.max(lido, fim), 0, 1);
+        if (Math.abs(p - ultimo) < 0.0005) return;
+        ultimo = p;
+        barra.style.setProperty("--p", p.toFixed(4));
+        ponta.style.translate = "0 " + (p * alto).toFixed(1) + "px";
+      },
+      limpar: function () {
+        barra.hidden = true;
+      },
+    });
+  }
+
+  // Credenciais: descem penduradas no cordão e balançam até parar no lugar.
+  function rolagemCredenciais(SITE) {
+    var grade = document.querySelector(".credenciais");
+    if (!grade) return;
+    var cordoes = Array.prototype.slice.call(grade.children);
+    SITE.blocos(
+      function () {
+        return cordoes;
+      },
+      function (li, p, i) {
+        if (p >= 1) {
+          li.style.translate = "";
+          li.style.rotate = "";
+          return;
+        }
+        var q = 1 - p;
+        var lado = i % 2 ? 1 : -1;
+        li.style.translate = "0 " + (-q * 90).toFixed(1) + "px";
+        // Balanço amortecido: oscila e diminui até zero.
+        li.style.rotate = (lado * 9 * q * Math.cos(p * Math.PI * 2.5)).toFixed(2) + "deg";
+      }
+    );
+  }
+
   montarCurriculo();
   montarCertificacoes();
   montarVisualizador();
+
+  var SITE = window.SITE;
+  if (SITE && SITE.blocos) {
+    rolagemLinhaTempo(SITE);
+    rolagemCredenciais(SITE);
+  }
 })();

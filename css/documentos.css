@@ -108,9 +108,47 @@
 }
 
 .linha-tempo {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* O ano desliza da esquerda dentro do próprio item (documentos.js). */
+.linha-tempo__item {
+  overflow: clip;
+}
+
+/* Barra de progresso azul sobre a linha vertical dos itens (documentos.js
+   posiciona o left e atualiza --p conforme a rolagem). Só existe com JS e
+   movimento; com movimento reduzido fica escondida. */
+.linha-tempo__progresso {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -0.5px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.linha-tempo__progresso::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--destaque);
+  transform-origin: 50% 0;
+  scale: 1 var(--p, 0);
+}
+
+.linha-tempo__ponta {
+  position: absolute;
+  top: -5px;
+  left: -4.5px;
+  width: 12px;
+  height: 12px;
+  background: var(--destaque);
+  border: 2px solid var(--preto);
 }
 
 .linha-tempo__item {
@@ -536,4 +574,10 @@ html.visualizador-aberto { overflow: hidden; }
   .credencial:focus-within { transform: none; }
   .visualizador[open] .visualizador__caixa,
   .visualizador[open]::backdrop { animation: none; }
+  .linha-tempo__progresso { display: none; }
+}
+
+/* A credencial gira a partir do cordão quando entra com a rolagem. */
+.credencial-cordao {
+  transform-origin: 50% 0;
 }

@@ -104,6 +104,30 @@ html.sem-rolagem {
   overflow: hidden;
 }
 
+/* ---------- Lenis (CSS recomendado da 1.1.13) ---------- */
+/* O shell.js liga o Lenis só com ponteiro fino e sem movimento reduzido.
+   Ele rola a própria janela, então o cabeçalho sticky continua no lugar. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
 .visualmente-oculto {
   position: absolute !important;
   width: 1px;
@@ -458,10 +482,14 @@ html.sem-rolagem {
 }
 
 /* ---------- Abertura das páginas internas ---------- */
-/* Título display grande + uma linha de contexto. Sem animação. */
+/* Título display de borda a borda (o shell.js encaixa em --abertura-tam, com
+   teto pela altura da tela) + uma linha de contexto. As letras sobem de uma
+   máscara ao carregar; ao rolar, o título encolhe e sai por cima.
+   Sem JS: texto puro, no tamanho do clamp, sem animação. */
 .abertura {
-  padding: clamp(48px, 8vw, 120px) var(--gutter) clamp(28px, 4vw, 48px);
+  padding: clamp(40px, 6vw, 96px) var(--gutter) clamp(28px, 4vw, 48px);
   border-bottom: 1px solid var(--grafite-2);
+  overflow: clip;
 }
 
 .abertura__titulo {
@@ -471,12 +499,69 @@ html.sem-rolagem {
   overflow-wrap: normal;
 }
 
+.abertura__titulo.titulo-display {
+  font-size: var(--abertura-tam, clamp(4rem, 14vw, 13rem));
+}
+
+/* Máscara da linha: a folga em cima e embaixo guarda o til do Õ e a cedilha. */
+.titulo-linha {
+  display: inline-block;
+  vertical-align: top;
+  padding: 0.18em 0.03em 0.1em;
+  margin: -0.18em -0.03em -0.1em;
+  overflow: clip;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+}
+
+.titulo-letra {
+  display: inline-block;
+  white-space: pre;
+}
+
+html.movimento .titulo-letra {
+  animation: letra-sobe 1s var(--ease-saida) both;
+  animation-delay: calc(var(--i, 0) * 40ms + 60ms);
+}
+
+@keyframes letra-sobe {
+  from {
+    transform: translateY(1.15em) rotate(8deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.abertura__mascara {
+  margin-top: clamp(16px, 2.4vw, 28px);
+  padding-bottom: 0.15em;
+  overflow: clip;
+}
+
 .abertura__contexto {
   max-width: var(--max-texto);
   margin-top: clamp(16px, 2.4vw, 28px);
   color: var(--fumaca);
   font-size: var(--t1);
   line-height: 1.35;
+}
+
+.abertura__mascara .abertura__contexto {
+  margin-top: 0;
+}
+
+html.movimento .abertura__mascara .abertura__contexto {
+  animation: linha-sobe 0.8s var(--ease-saida) 0.45s both;
+}
+
+@keyframes linha-sobe {
+  from {
+    transform: translateY(115%);
+  }
+  to {
+    transform: none;
+  }
 }
 
 .abertura__contexto.status {
@@ -506,6 +591,16 @@ html.sem-rolagem {
 
 .sobre__texto p {
   max-width: var(--max-texto);
+}
+
+/* Palavras que acendem com a leitura (shell.js). O cinza de partida já passa 7:1. */
+html.movimento .sobre__acende .palavra {
+  color: var(--fumaca);
+  transition: color 0.35s ease;
+}
+
+html.movimento .sobre__acende .palavra.is-acesa {
+  color: var(--giz);
 }
 
 .agora {
@@ -637,6 +732,32 @@ html.sem-rolagem {
   }
 }
 
+/* As duas metades do e-mail entram por um recorte logo depois do título.
+   Só "backwards": terminada a entrada, nenhum clip-path fica no texto. */
+.contato__parte {
+  display: inline-block;
+  max-width: 100%;
+}
+
+html.movimento .contato__parte {
+  animation: parte-entra 0.9s var(--ease-saida) 0.5s backwards;
+}
+
+html.movimento .contato__parte--b {
+  animation-delay: 0.62s;
+}
+
+@keyframes parte-entra {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.45em);
+  }
+  to {
+    clip-path: inset(-0.4em -0.1em);
+    transform: none;
+  }
+}
+
 .contato__email:hover,
 .contato__email:focus-visible {
   color: var(--destaque-texto);
@@ -729,6 +850,42 @@ html.sem-rolagem {
   overflow: hidden;
 }
 
+/* Rodapé revelado por baixo (páginas internas e 404; o Início fica como está).
+   O rodapé continua no fluxo, depois do <main>, com sticky no fundo da tela e
+   por baixo do <main> opaco: ao chegar no fim, o <main> sobe e o descobre.
+   No fim da rolagem ele está na posição normal, então nunca cobre conteúdo.
+   Funciona sem JS; em página curta o <main> cresce e o rodapé fica no fim. */
+body:not([data-pagina="inicio"]) {
+  display: flex;
+  flex-direction: column;
+}
+
+body:not([data-pagina="inicio"]) > main {
+  flex: 1 0 auto;
+  position: relative;
+  z-index: 1;
+  padding-bottom: clamp(48px, 8vw, 120px);
+  background: var(--preto);
+  border-bottom: 1px solid var(--grafite-2);
+  border-radius: 0 0 clamp(20px, 3vw, 44px) clamp(20px, 3vw, 44px);
+}
+
+body:not([data-pagina="inicio"]) > .rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 0;
+  margin-top: calc(-1 * clamp(20px, 3vw, 44px));
+  padding-top: calc(clamp(40px, 6vw, 72px) + clamp(20px, 3vw, 44px));
+  border-top: 0;
+  background: var(--grafite);
+}
+
+/* Rede de segurança do teclado: com foco dentro, o rodapé fica por cima
+   (o shell.js também rola até o fim). */
+body:not([data-pagina="inicio"]) > .rodape:focus-within {
+  z-index: 2;
+}
+
 .rodape__gigante {
   margin: 0;
   color: var(--destaque-texto);
@@ -801,5 +958,10 @@ html.sem-rolagem {
     transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  /* Sem cortina: o rodapé fica no fluxo normal, depois do conteúdo. */
+  body:not([data-pagina="inicio"]) > .rodape {
+    position: relative;
   }
 }

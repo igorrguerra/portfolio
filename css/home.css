@@ -1,24 +1,47 @@
 /*
- * Página Início: hero com o grafo vivo (canvas), apresentação, 3 projetos
- * em destaque e atalhos. Dono: css/home.css + js/home.js. Veja DESIGN.md.
- * Nada aqui usa transform/filter em ancestrais do cabeçalho.
+ * Página Início (Revisão 5): a rolagem conta a história.
+ * Dono: css/home.css + js/home.js. Veja DESIGN.md.
+ *
+ * Ordem: hero com o grafo vivo, manifesto (sobe por cima do hero como cortina
+ * e acende palavra por palavra), placar com números do data.js, faixa
+ * horizontal de projetos, marquee de habilidades e a chamada final.
+ *
+ * Tudo que é preso (sticky) ou alto só existe sob .home--mov, classe que o
+ * home.js põe quando há movimento permitido. Sem JS ou com movimento reduzido
+ * a página é uma coluna normal, com todo o conteúdo visível.
+ * Nada aqui usa transform, filter ou backdrop-filter no cabeçalho ou em
+ * ancestrais dele: os transforms ficam dentro das seções do <main>.
  */
 
-/* ---------- Hero ---------- */
+.home {
+  --topo-h: 64px; /* o home.js mede o cabeçalho real */
+  --apagada: color-mix(in srgb, var(--giz) 20%, var(--preto));
+}
+
+/* ====================================================================== */
+/* Hero                                                                    */
+/* ====================================================================== */
 .hero {
-  --hero-topo: 64px; /* o home.js mede o cabeçalho real */
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 32px;
-  min-height: calc(100vh - var(--hero-topo));
-  min-height: calc(100svh - var(--hero-topo));
+  min-height: calc(100vh - var(--topo-h));
+  min-height: calc(100svh - var(--topo-h));
   padding: clamp(24px, 5vh, 64px) var(--gutter) clamp(20px, 4vh, 40px);
   overflow: hidden;
   isolation: isolate;
   background: var(--preto);
-  border-bottom: 1px solid var(--grafite-2);
+}
+
+/* Cortina: o hero fica preso e o manifesto sobe por cima dele. */
+.home--mov .hero {
+  position: sticky;
+  top: var(--topo-h);
+  z-index: 0;
+  height: calc(100vh - var(--topo-h));
+  height: calc(100svh - var(--topo-h));
 }
 
 /* Sem JS (ou antes do canvas): o nome aparece em tipografia gigante. */
@@ -44,6 +67,7 @@
   height: 100%;
   touch-action: pan-y; /* no celular o dedo ainda rola a página na vertical */
   cursor: crosshair;
+  transform-origin: 50% 40%;
 }
 
 /* Com o canvas desenhando, o h1 continua no DOM só para leitores de tela. */
@@ -141,38 +165,104 @@
   color: var(--destaque-texto);
 }
 
-/* ---------- Apresentação ---------- */
-.apresenta {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px 48px;
-  padding: clamp(56px, 9vw, 128px) var(--gutter) clamp(40px, 6vw, 80px);
+/* ====================================================================== */
+/* Manifesto                                                               */
+/* ====================================================================== */
+.manifesto {
+  position: relative;
+  z-index: 1;
+  background: var(--preto);
+  border-top: 1px solid var(--grafite-2);
 }
 
-.apresenta__resumo {
-  max-width: 30ch;
-  font-family: var(--f-texto);
-  font-size: clamp(1.5rem, 3.4vw, 2.6rem);
-  font-weight: 500;
-  font-stretch: 90%;
-  line-height: 1.18;
-  letter-spacing: -0.01em;
+.manifesto::before {
+  /* fio azul na borda de cima: marca a cortina subindo */
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--destaque);
+}
+
+.manifesto__palco {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: calc(100svh - var(--topo-h));
+  padding: clamp(40px, 8vh, 96px) var(--gutter) clamp(24px, 5vh, 48px);
+}
+
+.home--mov .manifesto {
+  height: 250vh;
+  height: 250svh;
+}
+
+.home--mov .manifesto__palco {
+  position: sticky;
+  top: var(--topo-h);
+  height: calc(100vh - var(--topo-h));
+  height: calc(100svh - var(--topo-h));
+  min-height: 0;
+  overflow: hidden;
+}
+
+.manifesto__frase {
+  max-width: 24ch;
+  font-family: var(--f-display);
+  font-weight: 850;
+  font-size: clamp(2.75rem, min(12.5vw, 9.5svh), 4rem);
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 
-.apresenta__meta {
+@media (min-width: 700px) {
+  .manifesto__frase {
+    font-size: clamp(4rem, min(9vw, 14svh), 11rem);
+  }
+}
+
+.manifesto__palavra {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.home--mov .manifesto__palavra {
+  color: var(--apagada);
+  transition: color 0.22s ease;
+}
+
+.home--mov .manifesto__palavra.acesa {
+  color: var(--giz);
+}
+
+.manifesto__base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--grafite-2);
+}
+
+.manifesto__meta {
   color: var(--fumaca);
   line-height: 1.6;
 }
 
-.apresenta__disponivel {
+.manifesto__disponivel {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--giz);
 }
 
-.apresenta__disponivel::before {
+.manifesto__disponivel::before {
   content: "";
   width: 8px;
   height: 8px;
@@ -181,6 +271,9 @@
 }
 
 .home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--destaque-texto);
   font-weight: 600;
   text-decoration: underline;
@@ -192,141 +285,180 @@
   color: var(--giz);
 }
 
-@media (min-width: 900px) {
-  .apresenta {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: end;
-  }
-
-  .apresenta__resumo {
-    grid-row: span 2;
-  }
+/* ====================================================================== */
+/* Placar                                                                  */
+/* ====================================================================== */
+.placar {
+  position: relative;
+  z-index: 1;
+  overflow: clip;
+  background: var(--preto);
+  border-top: 1px solid var(--grafite-2);
 }
 
-/* ---------- Projetos em destaque ---------- */
-.destaques {
-  padding: clamp(24px, 4vw, 56px) var(--gutter) clamp(56px, 8vw, 112px);
+.placar__lista {
+  list-style: none;
 }
 
-.destaques__topo {
+.placar__linha {
   display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 24px;
-  margin-bottom: clamp(24px, 4vw, 48px);
+  align-items: flex-end;
+  gap: clamp(16px, 3vw, 48px);
+  padding: clamp(12px, 2vw, 24px) var(--gutter);
+  border-bottom: 1px solid var(--grafite-2);
 }
 
-.destaques__titulo {
+.placar__linha:nth-child(even) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.placar__num {
+  flex: none;
+  min-width: calc(var(--digitos, 2) * 0.5em);
   font-family: var(--f-display);
-  font-weight: 850;
-  font-size: clamp(2.6rem, 6vw, 5rem);
-  line-height: 0.85;
+  font-weight: 900;
+  font-size: clamp(7rem, 26vw, 24rem);
+  line-height: 0.78;
+  font-variant-numeric: tabular-nums;
+  color: var(--giz);
+}
+
+.placar__linha:nth-child(2) .placar__num {
+  color: var(--destaque-texto);
+}
+
+.placar__rotulo {
+  display: grid;
+  gap: 4px;
+  max-width: 30ch;
+  padding-bottom: 0.6em;
+  color: var(--fumaca);
+  font-size: var(--t0);
+  line-height: 1.4;
+}
+
+.placar__rotulo strong {
+  color: var(--giz);
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: clamp(1.6rem, 3.6vw, 3.2rem);
+  line-height: 0.95;
   text-transform: uppercase;
 }
 
-.destaques__lista {
+.home--mov .placar__linha > * {
+  will-change: transform;
+}
+
+/* ====================================================================== */
+/* Faixa de projetos                                                       */
+/* ====================================================================== */
+.faixa {
+  position: relative;
+  z-index: 1;
+  background: var(--preto);
+}
+
+/* Modo lista (celular, tablet, movimento reduzido, sem JS). */
+.faixa__trilho {
+  display: grid;
+  gap: clamp(20px, 3vw, 32px);
+  padding: clamp(56px, 9vw, 112px) var(--gutter);
+}
+
+.faixa__titulo {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(4.5rem, 18vw, 15rem);
+  line-height: 0.8;
+  text-transform: uppercase;
+}
+
+.faixa__sub {
+  margin-top: 14px;
+  max-width: 34ch;
+  color: var(--fumaca);
+  font-size: var(--t1);
+  line-height: 1.35;
+}
+
+.faixa__lista {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: clamp(20px, 3vw, 32px);
   list-style: none;
 }
 
 @media (min-width: 700px) {
-  .destaques__lista {
+  .faixa__lista {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1100px) {
-  .destaques__lista {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.proj {
+  min-width: 0;
 }
 
-.card {
-  position: relative;
+.proj__link {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 12px 12px 18px;
   border: 1px solid var(--grafite-2);
   background: var(--grafite);
+  text-decoration: none;
   transition: border-color 0.18s ease;
 }
 
-.card:hover,
-.card:focus-within {
+.proj__link:hover {
   border-color: var(--destaque-texto);
 }
 
-.card__moldura {
-  overflow: hidden;
-  border-bottom: 1px solid var(--grafite-2);
+.proj__link:focus-visible {
+  outline-offset: -3px;
 }
 
-.card__img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
+.proj__moldura {
+  display: block;
+  overflow: hidden;
   background: var(--preto);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .card__img {
-    transition: scale 0.5s var(--ease-saida);
-  }
-
-  .card:hover .card__img {
-    scale: 1.04;
-  }
+.proj__img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
 }
 
-.card__corpo {
-  display: grid;
-  gap: 8px;
-  padding: 18px 20px 22px;
-}
-
-.card__meta {
+.proj__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 6px;
   color: var(--fumaca);
   font-size: var(--t-1);
   font-weight: 500;
 }
 
-.card__nome {
+.proj__nome {
   font-family: var(--f-display);
-  font-weight: 800;
-  font-size: var(--t3);
-  line-height: 0.9;
+  font-weight: 900;
+  font-size: clamp(2.8rem, 9vw, 4.5rem);
+  line-height: 0.82;
   text-transform: uppercase;
+  overflow-wrap: break-word;
+  transition: color 0.18s ease;
 }
 
-.card__nome a {
-  text-decoration: none;
+.proj__link:hover .proj__nome {
+  color: var(--destaque-texto);
 }
 
-/* O card inteiro é clicável pelo link do nome. */
-.card__nome a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.card__nome a:focus-visible {
-  outline: none;
-}
-
-.card__nome a:focus-visible::after {
-  outline: 3px solid var(--destaque);
-  outline-offset: 3px;
-}
-
-.card__desc {
-  color: var(--fumaca);
-  max-width: var(--max-texto);
-}
-
-.card__pendente {
-  justify-self: start;
+.proj__pendente {
+  align-self: start;
   padding: 0.15em 0.55em 0.2em;
   border: 1px dashed var(--fumaca);
   color: var(--giz);
@@ -334,56 +466,256 @@
   font-weight: 600;
 }
 
-/* ---------- Atalhos ---------- */
-.atalhos {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--grafite-2);
-}
-
-@media (min-width: 700px) {
-  .atalhos {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .atalho + .atalho {
-    border-left: 1px solid var(--grafite-2);
-  }
-}
-
-.atalho {
-  display: grid;
-  gap: 8px;
-  padding: clamp(28px, 5vw, 64px) var(--gutter);
-  border-bottom: 1px solid var(--grafite-2);
+.faixa__fim {
+  display: flex;
+  align-items: flex-end;
+  min-height: 160px;
+  padding: 20px;
+  background: var(--destaque);
+  color: var(--destaque-tinta);
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(2.6rem, 8vw, 5rem);
+  line-height: 0.85;
+  text-transform: uppercase;
   text-decoration: none;
   transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.atalho__nome {
+.faixa__fim:hover {
+  background: var(--giz);
+  color: var(--preto);
+}
+
+.faixa__fim:focus-visible {
+  outline-color: var(--giz);
+  outline-offset: -8px;
+}
+
+.faixa__barra {
+  display: none;
+}
+
+/* Modo faixa: desktop com movimento. A seção ganha altura do JS (palco + curso). */
+.faixa--ativa .faixa__palco {
+  position: sticky;
+  top: var(--topo-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(100vh - var(--topo-h));
+  height: calc(100svh - var(--topo-h));
+  overflow: clip;
+}
+
+.faixa--ativa .faixa__trilho {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(24px, 2.6vw, 44px);
+  width: max-content;
+  height: min(74%, 780px);
+  padding: 0 var(--gutter);
+  will-change: transform;
+}
+
+.faixa--ativa .faixa__abre {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-right: clamp(16px, 3vw, 64px);
+}
+
+.faixa--ativa .faixa__titulo {
+  font-size: clamp(8rem, 17vw, 20rem);
+}
+
+.faixa--ativa .faixa__lista {
+  display: flex;
+  gap: inherit;
+}
+
+.faixa--ativa .proj {
+  width: clamp(440px, 52vw, 920px);
+}
+
+.faixa--ativa .proj__moldura {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.faixa--ativa .proj__img {
+  width: 112%;
+  max-width: none;
+  height: 100%;
+  margin-left: -6%;
+  aspect-ratio: auto;
+  will-change: transform;
+}
+
+.faixa--ativa .proj__nome {
+  font-size: clamp(4rem, 6.6vw, 8rem);
+}
+
+.faixa--ativa .faixa__fim {
+  width: clamp(280px, 26vw, 440px);
+  min-height: 0;
+  padding: 28px;
+  font-size: clamp(3.4rem, 5.4vw, 6.5rem);
+}
+
+.faixa--ativa .faixa__barra {
+  display: block;
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: clamp(20px, 4vh, 40px);
+  height: 2px;
+  background: var(--grafite-2);
+}
+
+.faixa__barra span {
+  display: block;
+  height: 100%;
+  background: var(--destaque);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ====================================================================== */
+/* Marquee de habilidades                                                  */
+/* ====================================================================== */
+.marquee {
+  position: relative;
+  z-index: 1;
+  overflow: clip;
+  background: var(--preto);
+  border-top: 1px solid var(--grafite-2);
+}
+
+/* Estático (sem JS ou movimento reduzido): as habilidades quebram em linhas. */
+.marquee__lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 0.5em;
+  padding: clamp(40px, 6vw, 80px) var(--gutter);
+  list-style: none;
   font-family: var(--f-display);
   font-weight: 850;
-  font-size: clamp(3rem, 8vw, 6.5rem);
-  line-height: 0.85;
+  font-size: clamp(2.4rem, 6vw, 5rem);
+  line-height: 0.95;
   text-transform: uppercase;
 }
 
-.atalho__desc {
-  color: var(--fumaca);
-  overflow-wrap: anywhere;
+.marquee__lista li:not(:last-child)::after {
+  content: ",";
+  color: var(--destaque-texto);
 }
 
-.atalho:hover {
+.marquee__fila {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(4rem, 11vw, 12rem);
+  line-height: 1;
+  text-transform: uppercase;
+  will-change: transform;
+}
+
+.marquee__faixa {
+  overflow: hidden;
+  padding-block: 0.06em 0.02em;
+}
+
+.marquee__faixa--azul {
   background: var(--destaque);
   color: var(--destaque-tinta);
 }
 
-.atalho:hover .atalho__desc {
-  color: var(--destaque-tinta);
+.marquee__faixa--contorno .marquee__fila {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--giz);
 }
 
-.atalho:focus-visible {
-  outline-offset: -6px;
+.marquee__item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.marquee__item::after {
+  content: "";
+  flex: none;
+  width: 0.14em;
+  height: 0.14em;
+  margin: 0 0.32em;
+  background: currentColor;
+}
+
+.marquee__faixa--contorno .marquee__item::after {
+  background: var(--destaque);
+}
+
+/* ====================================================================== */
+/* Chamada final                                                           */
+/* ====================================================================== */
+.chamada {
+  position: relative;
+  z-index: 1;
+  overflow: clip;
+  padding: clamp(64px, 12vw, 160px) var(--gutter) clamp(40px, 6vw, 72px);
+  background: var(--preto);
+  border-top: 1px solid var(--grafite-2);
+}
+
+.chamada__titulo {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(4.5rem, 21vw, 26rem);
+  line-height: 0.8;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chamada__linha {
+  display: block;
+  width: max-content;
+  font-size: var(--tam, 1em);
+}
+
+.chamada__linha + .chamada__linha {
+  color: var(--destaque-texto);
+}
+
+.home--mov .chamada__linha {
+  will-change: transform;
+}
+
+.chamada__base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-top: clamp(32px, 5vw, 64px);
+}
+
+.chamada__email {
+  font-size: var(--t2);
+  font-weight: 600;
+  font-stretch: 90%;
+  overflow-wrap: anywhere;
+}
+
+.chamada__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* O rodapé do shell vem logo depois: sem margem dupla. */
+body[data-pagina="inicio"] .rodape {
+  margin-top: 0;
 }
 
 /* Sem JS a página Início funciona: o aviso vira uma nota simples no fim. */

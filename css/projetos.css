@@ -109,9 +109,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.6s var(--ease-saida);
+  transition: scale 0.6s var(--ease-saida);
 }
-.card-projeto:hover .card-projeto__imagem img { transform: scale(1.04); }
+.card-projeto:hover .card-projeto__imagem img { scale: 1.04; }
+/* Com movimento, a imagem fica um pouco maior que a moldura para o parallax
+   (translate vindo do projetos.js) nunca mostrar a borda. */
+html.movimento .card-projeto__imagem img { scale: 1.08; }
+html.movimento .card-projeto:hover .card-projeto__imagem img { scale: 1.12; }
 .card-projeto__imagem--vazia {
   background:
     linear-gradient(var(--grafite-2) 1px, transparent 1px) 0 0 / 40px 40px,
@@ -241,5 +245,5 @@
   .card-projeto__imagem img,
   .card-projeto__artigo,
   .projetos-filtro__botao { transition: none !important; }
-  .card-projeto:hover .card-projeto__imagem img { transform: none; }
+  .card-projeto:hover .card-projeto__imagem img { scale: none; }
 }

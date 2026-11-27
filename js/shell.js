@@ -2,7 +2,8 @@
  * Shell do portfólio (Revisão 4): cabeçalho com navegação entre páginas,
  * rodapé, abertura das páginas internas, Sobre e Contato.
  * Carrega antes do script de cada página (projetos.js, documentos.js, home.js).
- * Nada aqui depende de rolagem: sem IntersectionObserver, sem listener de scroll.
+ * Revisão 5: também liga o Lenis (window.SITE, evento "site:pronto") e os
+ * efeitos ligados à rolagem. Sem IntersectionObserver; nada nasce escondido.
  * Todo o conteúdo vem de window.PORTFOLIO (data.js).
  */
 (function () {
@@ -210,11 +211,29 @@
     var linha = contexto
       ? el("p", { classe: "abertura__contexto" + (PAGINA === "contato" && pessoa.disponivel ? " status" : ""), texto: contexto })
       : null;
+    var titulo = el("h1", { id: pagina.id + "-titulo", classe: "titulo-secao abertura__titulo", texto: pagina.rotulo });
     var abertura = el("header", { classe: "abertura" }, [
-      el("h1", { id: pagina.id + "-titulo", classe: "titulo-secao abertura__titulo", texto: pagina.rotulo }),
-      linha,
+      titulo,
+      linha ? el("div", { classe: "abertura__mascara" }, [linha]) : null,
     ]);
     secao.parentNode.insertBefore(abertura, secao);
+    dividirTitulo(titulo);
+  }
+
+  // Título display em letras: o texto real fica num span para leitores de tela
+  // e as letras (aria-hidden) sobem de dentro de uma máscara ao carregar (CSS).
+  // Sem JS, o h1 continua com o texto puro e visível.
+  function dividirTitulo(titulo) {
+    if (!titulo || titulo.querySelector(".titulo-linha")) return;
+    var texto = titulo.textContent;
+    var linhaTitulo = el("span", { classe: "titulo-linha", "aria-hidden": "true" });
+    Array.prototype.forEach.call(texto, function (letra, i) {
+      var s = el("span", { classe: "titulo-letra", texto: letra === " " ? " " : letra });
+      s.style.setProperty("--i", i);
+      linhaTitulo.appendChild(s);
+    });
+    titulo.replaceChildren(el("span", { classe: "visualmente-oculto", texto: texto }), linhaTitulo);
+    titulo.classList.add("titulo-display");
   }
 
   /* ---------- Sobre ---------- */
@@ -331,8 +350,13 @@
   // E-mail gigante que só quebra depois do "@" (e, se ainda não couber, em qualquer ponto).
   function emailQuebravel(email) {
     var i = email.indexOf("@");
-    if (i < 0) return [email];
-    return [email.slice(0, i + 1), el("wbr"), email.slice(i + 1)];
+    if (i < 0) return [el("span", { classe: "contato__parte", texto: email })];
+    // Cada metade num span: entram com máscara e se afastam um pouco ao rolar.
+    return [
+      el("span", { classe: "contato__parte contato__parte--a", texto: email.slice(0, i + 1) }),
+      el("wbr"),
+      el("span", { classe: "contato__parte contato__parte--b", texto: email.slice(i + 1) }),
+    ];
   }
 
   function montarContato() {
@@ -455,9 +479,478 @@
       });
     });
   }
-  // projetos.js chama isto depois de refiltrar. Não revela nem esconde nada:
-  // na Revisão 4 todo conteúdo já nasce visível.
-  window.observarRevelacoes = protegerHifens;
+
+  /* ---------- Rolagem: Lenis, window.SITE e efeitos ligados à rolagem ---------- */
+  // Contrato com o home.js: window.SITE = { lenis, aoRolar(fn) } e o evento
+  // "site:pronto" depois que o Lenis foi resolvido (criado ou descartado).
+  // Lenis só com ponteiro fino e sem movimento reduzido; no toque fica a
+  // rolagem nativa. Os efeitos só mexem em translate, scale, rotate e
+  // clip-path de elementos dentro do <main> e do rodapé; o cabeçalho nunca é
+  // tocado. Se este bloco falhar, nada fica escondido: os estilos só são
+  // aplicados por ele.
+  var mqReduzido = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var mqFino = window.matchMedia("(hover: hover) and (pointer: fine)");
+  var LENIS_URL = "https://unpkg.com/lenis@1.1.13/dist/lenis.min.js";
+  var principal = document.getElementById("conteudo");
+  var lenis = null;
+  var ouvintes = [];
+  var efeitos = [];
+  var estado = { y: window.scrollY || 0, velocidade: 0, vh: window.innerHeight || 0, maxY: 0 };
+
+  function movimento() {
+    return !mqReduzido.matches;
+  }
+  raiz.classList.toggle("movimento", movimento());
+
+  function limitar(v, a, b) {
+    return v < a ? a : v > b ? b : v;
+  }
+
+  // Desacelera no fim (cúbica).
+  function suave(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  // Topo no documento sem contar transforms (offsetTop ignora translate/scale).
+  function topoAbsoluto(no) {
+    var t = 0;
+    while (no) {
+      t += no.offsetTop;
+      no = no.offsetParent;
+    }
+    return t;
+  }
+
+  function alturaTopo() {
+    return topo ? topo.offsetHeight : 0;
+  }
+
+  function medirTela() {
+    estado.vh = window.innerHeight || raiz.clientHeight;
+    estado.maxY = Math.max(0, raiz.scrollHeight - estado.vh);
+  }
+
+  // Progresso de revelação (0 a 1) de um bloco cujo topo no documento é `t`.
+  // Começa quando o topo entra pela base da tela e chega a 1 antes de 60% da
+  // altura. Perto do fim da página tudo chega a 1, então nada fica pela metade.
+  function progresso(t, atraso) {
+    var vh = estado.vh || 1;
+    var p = (vh * 0.96 - (t - estado.y) - (atraso || 0)) / (vh * 0.34);
+    var fim = estado.maxY > 0 ? 1 - (estado.maxY - estado.y) / (vh * 0.25) : 1;
+    return limitar(Math.max(p, fim), 0, 1);
+  }
+
+  // Chama obj[metodo](arg) sem deixar um erro de um efeito parar os outros.
+  function chamar(obj, metodo, arg) {
+    if (!obj || typeof obj[metodo] !== "function") return;
+    try {
+      obj[metodo](arg);
+    } catch (err) {
+      if (window.console) console.error(err);
+    }
+  }
+
+  function todos(metodo, arg) {
+    for (var i = 0; i < efeitos.length; i++) chamar(efeitos[i], metodo, arg);
+  }
+
+  function rodar() {
+    if (movimento()) todos("quadro", estado);
+    var aviso = { y: estado.y, velocidade: estado.velocidade };
+    for (var j = 0; j < ouvintes.length; j++) chamar(ouvintes, j, aviso);
+  }
+
+  function medirTudo() {
+    medirTela();
+    if (movimento()) todos("medir");
+    medirTela(); // a medição pode ter mudado a altura (títulos reencaixados)
+    estado.y = window.scrollY;
+    if (movimento()) todos("quadro", estado);
+  }
+
+  function limparTudo() {
+    todos("limpar");
+  }
+
+  function registrar(efeito) {
+    efeitos.push(efeito);
+    if (!movimento()) return;
+    chamar(efeito, "medir");
+    chamar(efeito, "quadro", estado);
+  }
+
+  // Revelação por progresso para uma lista de nós (cards, itens, credenciais).
+  // `lista()` devolve os nós atuais; `aplicar(no, p, indice)` recebe p já
+  // suavizado e, com p = 1, deve devolver o nó ao estado natural.
+  // Itens lado a lado na mesma fileira entram um pouco depois do anterior.
+  function blocos(lista, aplicar) {
+    var itens = [];
+    function limpar() {
+      itens.forEach(function (it) {
+        try {
+          aplicar(it.no, 1, it.indice);
+        } catch (err) {
+          if (window.console) console.error(err);
+        }
+      });
+      itens = [];
+    }
+    registrar({
+      medir: function () {
+        limpar();
+        var nos = lista().filter(function (no) {
+          return no.offsetParent !== null;
+        });
+        var medidos = nos.map(function (no, i) {
+          return { no: no, indice: i, topo: topoAbsoluto(no), esquerda: no.offsetLeft, p: -1, atraso: 0 };
+        });
+        var ordem = medidos.slice().sort(function (a, b) {
+          return a.topo - b.topo || a.esquerda - b.esquerda;
+        });
+        var topoFila = -1e9;
+        var naFila = 0;
+        ordem.forEach(function (it) {
+          if (Math.abs(it.topo - topoFila) > 4) {
+            topoFila = it.topo;
+            naFila = 0;
+          } else naFila++;
+          it.atraso = naFila * estado.vh * 0.06;
+        });
+        itens = medidos;
+      },
+      quadro: function () {
+        for (var i = 0; i < itens.length; i++) {
+          var it = itens[i];
+          var p = suave(progresso(it.topo, it.atraso));
+          if (p > 0.999) p = 1;
+          if (p === it.p || (Math.abs(p - it.p) < 0.002 && p !== 1)) continue;
+          it.p = p;
+          aplicar(it.no, p, it.indice);
+        }
+      },
+      limpar: limpar,
+    });
+  }
+
+  /* Rolagem nativa: um quadro por evento de scroll e mais um para zerar a velocidade. */
+  var pedido = false;
+  var yAnterior = estado.y;
+  var tAnterior = 0;
+
+  function quadroNativo(t) {
+    pedido = false;
+    if (lenis) return;
+    var y = window.scrollY;
+    var mexeu = y !== yAnterior;
+    var dt = tAnterior ? Math.max(1, t - tAnterior) : 16.67;
+    var v = mexeu ? ((y - yAnterior) / dt) * 16.67 : 0;
+    yAnterior = y;
+    tAnterior = mexeu ? t : 0;
+    if (!mexeu && estado.velocidade === 0) return;
+    estado.y = y;
+    estado.velocidade = v;
+    rodar();
+    if (mexeu) pedirQuadro();
+  }
+
+  function pedirQuadro() {
+    if (pedido) return;
+    pedido = true;
+    requestAnimationFrame(quadroNativo);
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!lenis) pedirQuadro();
+    },
+    { passive: true }
+  );
+
+  function criarLenis() {
+    if (lenis || !movimento() || !mqFino.matches || typeof window.Lenis !== "function") return;
+    try {
+      lenis = new window.Lenis({ lerp: 0.1, smoothWheel: true, wheelMultiplier: 1 });
+    } catch (err) {
+      lenis = null;
+      return;
+    }
+    window.SITE.lenis = lenis;
+    lenis.on("scroll", function (l) {
+      estado.y = window.scrollY;
+      estado.velocidade = l.velocity || 0;
+      rodar();
+    });
+    var atual = lenis;
+    function laco(t) {
+      if (lenis !== atual) return;
+      atual.raf(t);
+      // Quando a rolagem para, um último aviso com velocidade 0.
+      if (!atual.isScrolling && estado.velocidade !== 0) {
+        estado.velocidade = 0;
+        estado.y = window.scrollY;
+        rodar();
+      }
+      requestAnimationFrame(laco);
+    }
+    requestAnimationFrame(laco);
+  }
+
+  function destruirLenis() {
+    if (!lenis) return;
+    lenis.destroy();
+    lenis = null;
+    window.SITE.lenis = null;
+  }
+
+  // Na página do Início (index.html) o script do Lenis pode não estar na
+  // página: o shell injeta o mesmo arquivo. Sem resposta em 2.5s, segue sem ele.
+  function carregarLenis(depois) {
+    if (typeof window.Lenis === "function" || !movimento() || !mqFino.matches) return depois();
+    var feito = false;
+    function fim() {
+      if (feito) return;
+      feito = true;
+      depois();
+    }
+    var s = document.createElement("script");
+    s.src = LENIS_URL;
+    s.async = true;
+    s.onload = fim;
+    s.onerror = fim;
+    setTimeout(fim, 2500);
+    document.head.appendChild(s);
+  }
+
+  // Rola até um elemento (abaixo do cabeçalho) ou até uma posição.
+  function rolarPara(alvo, imediato) {
+    var y = typeof alvo === "number" ? alvo : alvo.getBoundingClientRect().top + window.scrollY - alturaTopo();
+    y = Math.max(0, Math.round(y));
+    if (lenis) lenis.scrollTo(y, { immediate: !!imediato || !movimento(), duration: 1.1, force: true });
+    else window.scrollTo(0, y);
+  }
+
+  window.SITE = window.SITE || {};
+  window.SITE.lenis = null;
+  window.SITE.aoRolar = function (fn) {
+    if (typeof fn === "function") ouvintes.push(fn);
+  };
+  // Extras (não fazem parte do contrato com o home.js): usados por projetos.js e documentos.js.
+  window.SITE.registrar = registrar;
+  window.SITE.blocos = blocos;
+  window.SITE.medir = medirTudo;
+  window.SITE.movimento = movimento;
+  window.SITE.topoAbsoluto = topoAbsoluto;
+  window.SITE.limitar = limitar;
+  window.SITE.rolarPara = rolarPara;
+
+  // projetos.js chama isto depois de refiltrar: protege os hífens dos novos
+  // títulos e remede as revelações (a grade mudou de altura).
+  window.observarRevelacoes = function (raizBusca) {
+    protegerHifens(raizBusca);
+    requestAnimationFrame(medirTudo);
+  };
+
+  /* Âncoras e "Pular para o conteúdo": rolagem pelo Lenis quando ele existe e o foco vai junto. */
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = decodeURIComponent(a.getAttribute("href").slice(1));
+    var alvo = id ? document.getElementById(id) : null;
+    if (!alvo) return;
+    e.preventDefault();
+    rolarPara(alvo);
+    if (history.replaceState) history.replaceState(null, "", "#" + id);
+    if (!alvo.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(alvo.tagName)) alvo.setAttribute("tabindex", "-1");
+    try {
+      alvo.focus({ preventScroll: true });
+    } catch (err) {
+      /* navegadores antigos */
+    }
+  });
+
+  /* ---------- Efeitos das páginas ---------- */
+
+  // Abertura: o título encaixa na largura (com teto pela altura da tela), as
+  // letras sobem da máscara ao carregar (CSS) e, ao rolar, o título encolhe,
+  // sobe mais rápido que a página e as letras se escalonam em onda.
+  function encaixarTitulo() {
+    var titulo = document.querySelector(".abertura__titulo.titulo-display");
+    var linhaT = titulo && titulo.querySelector(".titulo-linha");
+    if (!linhaT) return;
+    var caixa = titulo.parentNode;
+    var estilo = getComputedStyle(caixa);
+    var largura = caixa.clientWidth - px(estilo.paddingLeft) - px(estilo.paddingRight);
+    titulo.style.setProperty("--abertura-tam", "100px");
+    var medida = linhaT.offsetWidth;
+    if (!medida || !largura) return titulo.style.removeProperty("--abertura-tam");
+    var vh = window.innerHeight || 800;
+    var tam = Math.min((100 * largura) / medida, vh * 0.46);
+    titulo.style.setProperty("--abertura-tam", Math.max(48, Math.floor(tam * 0.985)) + "px");
+  }
+
+  function efeitoAbertura() {
+    var caixa = document.querySelector(".abertura") || document.querySelector(".erro");
+    var linhaT = caixa && caixa.querySelector(".titulo-linha");
+    if (!linhaT) return;
+    var letras = Array.prototype.slice.call(linhaT.children);
+    var seguinte = caixa.querySelector(".abertura__mascara, .erro__texto");
+    var alto = 1;
+    var ultimo = -1;
+    registrar({
+      medir: function () {
+        alto = caixa.offsetHeight + alturaTopo() || 1;
+        ultimo = -1;
+      },
+      quadro: function (e) {
+        var p = limitar(e.y / alto, 0, 1);
+        if (p === ultimo) return;
+        ultimo = p;
+        if (p === 0) return this.limpar();
+        linhaT.style.translate = "0 " + (-p * alto * 0.3).toFixed(1) + "px";
+        linhaT.style.scale = (1 - p * 0.16).toFixed(4);
+        var n = letras.length || 1;
+        letras.forEach(function (l, i) {
+          l.style.translate = "0 " + (-p * p * (i / n) * 0.35).toFixed(3) + "em";
+        });
+        if (seguinte) seguinte.style.translate = "0 " + (-p * alto * 0.12).toFixed(1) + "px";
+      },
+      limpar: function () {
+        linhaT.style.translate = "";
+        linhaT.style.scale = "";
+        letras.forEach(function (l) {
+          l.style.translate = "";
+        });
+        if (seguinte) seguinte.style.translate = "";
+      },
+    });
+  }
+
+  // Rodapé revelado: o <main> sobe e descobre o rodapé (sticky, por baixo).
+  // O nome gigante sobe de dentro do rodapé conforme ele aparece.
+  function rodapeRevelado() {
+    return !!rodape && getComputedStyle(rodape).position === "sticky";
+  }
+
+  function efeitoRodape() {
+    if (!rodapeGigante || !principal) return;
+    var nome = rodapeGigante.firstChild;
+    var fundo = 0;
+    var alto = 1;
+    registrar({
+      medir: function () {
+        fundo = topoAbsoluto(principal) + principal.offsetHeight;
+        alto = rodape.offsetHeight || 1;
+      },
+      quadro: function (e) {
+        if (!rodapeRevelado()) return this.limpar();
+        var p = suave(limitar((e.y + e.vh - fundo) / alto, 0, 1));
+        nome.style.translate = p >= 0.999 ? "" : "0 " + ((1 - p) * 55).toFixed(2) + "%";
+      },
+      limpar: function () {
+        nome.style.translate = "";
+      },
+    });
+  }
+
+  // Tab até um link do rodapé ainda coberto pelo <main>: rola até o fim.
+  if (rodape && principal) {
+    rodape.addEventListener("focusin", function () {
+      if (rodape.getBoundingClientRect().top < principal.getBoundingClientRect().bottom - 1) {
+        medirTela();
+        rolarPara(estado.maxY, true);
+      }
+    });
+  }
+
+  // Sobre: as palavras dos parágrafos acendem (cinza para branco) conforme a
+  // leitura avança. O cinza já passa 7:1, então nada fica ilegível.
+  function efeitoSobre() {
+    var paragrafos = Array.prototype.filter.call(document.querySelectorAll(".sobre__texto > p"), function (p) {
+      return !p.children.length && p.textContent.trim();
+    });
+    if (!paragrafos.length) return;
+    var blocosTexto = paragrafos.map(function (p) {
+      var palavras = [];
+      var frag = document.createDocumentFragment();
+      p.textContent.split(/(\s+)/).forEach(function (parte) {
+        if (!parte) return;
+        if (/^\s+$/.test(parte)) frag.appendChild(document.createTextNode(parte));
+        else {
+          var s = el("span", { classe: "palavra", texto: parte });
+          palavras.push(s);
+          frag.appendChild(s);
+        }
+      });
+      p.replaceChildren(frag);
+      p.classList.add("sobre__acende");
+      return { p: p, palavras: palavras, topo: 0, alto: 1, acesas: -1 };
+    });
+    registrar({
+      medir: function () {
+        blocosTexto.forEach(function (b) {
+          b.topo = topoAbsoluto(b.p);
+          b.alto = b.p.offsetHeight || 1;
+          b.acesas = -1;
+        });
+      },
+      quadro: function (e) {
+        blocosTexto.forEach(function (b) {
+          var lido = (e.vh * 0.86 - (b.topo - e.y)) / (b.alto + e.vh * 0.28);
+          var fim = e.maxY > 0 ? 1 - (e.maxY - e.y) / (e.vh * 0.2) : 1;
+          var n = Math.round(limitar(Math.max(lido, fim), 0, 1) * b.palavras.length);
+          if (n === b.acesas) return;
+          b.acesas = n;
+          b.palavras.forEach(function (s, i) {
+            s.classList.toggle("is-acesa", i < n);
+          });
+        });
+      },
+      limpar: function () {
+        blocosTexto.forEach(function (b) {
+          b.acesas = -1;
+          b.palavras.forEach(function (s) {
+            s.classList.add("is-acesa");
+          });
+        });
+      },
+    });
+  }
+
+  // Sobre: as habilidades chegam deslizando da direita, presas ao progresso da
+  // rolagem. Na mesma fileira cada palavra vem um pouco atrás da anterior, então
+  // elas se afastam em vez de se sobrepor, e param no lugar quando o bloco chega.
+  function efeitoHabilidades() {
+    var lista = document.querySelector(".habilidades");
+    if (!lista) return;
+    blocos(
+      function () {
+        return Array.prototype.slice.call(lista.children);
+      },
+      function (no, p) {
+        no.style.translate = p >= 1 ? "" : ((1 - p) * 14).toFixed(2) + "vw 0";
+      }
+    );
+  }
+
+  // Contato: as duas metades do e-mail se afastam um pouco enquanto o rodapé aparece.
+  function efeitoContato() {
+    var a = document.querySelector(".contato__parte--a");
+    var b = document.querySelector(".contato__parte--b");
+    if (!a || !b) return;
+    registrar({
+      quadro: function (e) {
+        var p = e.maxY > 0 ? limitar(e.y / e.maxY, 0, 1) : 0;
+        a.style.translate = p ? (-p * 2.5).toFixed(3) + "vw 0" : "";
+        b.style.translate = p ? (p * 2.5).toFixed(3) + "vw 0" : "";
+      },
+      limpar: function () {
+        a.style.translate = "";
+        b.style.translate = "";
+      },
+    });
+  }
 
   /* ---------- Início ---------- */
   montarTopo();
@@ -466,6 +959,10 @@
   montarContato();
   montarRodape();
   encaixarRodape();
+  if (nav) nav.setAttribute("data-lenis-prevent", "");
+  var tituloErro = document.querySelector(".erro__codigo");
+  if (tituloErro) dividirTitulo(tituloErro);
+  encaixarTitulo();
 
   // Os eventos de fonte não bastam: a troca da fonte reserva pela display
   // acontece depois do document.fonts.ready e o nome saía cortado ("IGOR ROM").
@@ -474,7 +971,7 @@
     if (!rodapeGigante) return;
     var estilo = getComputedStyle(rodape);
     var largura = rodape.clientWidth - px(estilo.paddingLeft) - px(estilo.paddingRight);
-    var medida = rodapeGigante.firstChild.getBoundingClientRect().width;
+    var medida = rodapeGigante.firstChild.offsetWidth;
     if (largura && Math.abs(medida - largura * 0.99) > largura * 0.01) encaixarRodape();
   }
   if (rodapeGigante && window.ResizeObserver) {
@@ -484,18 +981,89 @@
       quadro = requestAnimationFrame(conferirRodape);
     }).observe(rodapeGigante.firstChild);
   }
-  if (document.fonts) document.fonts.ready.then(conferirRodape);
+  if (document.fonts) {
+    document.fonts.ready.then(function () {
+      conferirRodape();
+      encaixarTitulo();
+      medirTudo();
+    });
+  }
 
   var timerTela = 0;
+  var larguraAntes = raiz.clientWidth;
   window.addEventListener("resize", function () {
     clearTimeout(timerTela);
-    timerTela = setTimeout(encaixarRodape, 120);
+    timerTela = setTimeout(function () {
+      // No celular a barra de endereço muda só a altura: não reencaixa os textos por isso.
+      if (raiz.clientWidth !== larguraAntes) {
+        larguraAntes = raiz.clientWidth;
+        encaixarRodape();
+        encaixarTitulo();
+      }
+      medirTudo();
+    }, 120);
   });
 
-  // projetos.js e documentos.js rodam depois (defer); protege os títulos deles também.
-  function finalizar() {
-    protegerHifens(document);
+  // Altura do documento mudou (imagens, fontes, filtro): remede os efeitos.
+  if (window.ResizeObserver) {
+    var alturaDoc = 0;
+    var quadroDoc = 0;
+    new ResizeObserver(function () {
+      var h = document.body.scrollHeight;
+      if (h === alturaDoc) return;
+      alturaDoc = h;
+      cancelAnimationFrame(quadroDoc);
+      quadroDoc = requestAnimationFrame(medirTudo);
+    }).observe(document.body);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", finalizar);
-  else finalizar();
+
+  // Visualizador de PDF aberto: a página para e a roda funciona dentro dele.
+  function prepararVisualizador() {
+    var dialogo = document.getElementById("visualizador");
+    if (!dialogo || !window.MutationObserver) return;
+    dialogo.setAttribute("data-lenis-prevent", "");
+    new MutationObserver(function () {
+      if (!lenis) return;
+      if (raiz.classList.contains("visualizador-aberto")) lenis.stop();
+      else lenis.start();
+    }).observe(raiz, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  if (mqReduzido.addEventListener) {
+    mqReduzido.addEventListener("change", function () {
+      raiz.classList.toggle("movimento", movimento());
+      if (movimento()) criarLenis();
+      else {
+        destruirLenis();
+        limparTudo();
+      }
+      medirTudo();
+    });
+  }
+
+  // projetos.js e documentos.js rodam depois (defer) e se registram em
+  // window.SITE. Os efeitos do shell ligam no DOMContentLoaded, com tudo montado.
+  var iniciado = false;
+  function finalizar() {
+    if (iniciado) return;
+    iniciado = true;
+    protegerHifens(document);
+    efeitoAbertura();
+    efeitoSobre();
+    efeitoHabilidades();
+    efeitoContato();
+    efeitoRodape();
+    prepararVisualizador();
+    medirTudo();
+    carregarLenis(function () {
+      criarLenis();
+      medirTudo();
+      document.dispatchEvent(new Event("site:pronto"));
+    });
+  }
+  if (document.readyState === "complete") finalizar();
+  else {
+    document.addEventListener("DOMContentLoaded", finalizar);
+    window.addEventListener("load", finalizar);
+  }
 })();

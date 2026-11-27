@@ -191,4 +191,50 @@
   });
 
   aplicarFiltro(TODOS);
+
+  /* ---------- rolagem (Revisão 5) ---------- */
+  // Cada card sobe e o recorte se abre de dentro para fora conforme ele entra
+  // na tela; a imagem anda devagar dentro da moldura (parallax). Só translate e
+  // clip-path, aplicados pelo window.SITE do shell.js; com p = 1 o card volta ao
+  // estado natural. Sem o shell ou com movimento reduzido, nada disso roda.
+  const SITE = window.SITE;
+  if (!SITE || !SITE.blocos) return;
+
+  const visiveis = () => cards.filter(({ li }) => !li.hidden).map(({ li }) => li);
+
+  SITE.blocos(visiveis, (li, p) => {
+    const artigo = li.firstElementChild;
+    if (p >= 1) {
+      li.style.translate = "";
+      artigo.style.clipPath = "";
+      return;
+    }
+    const q = 1 - p;
+    li.style.translate = `0 ${(q * 110).toFixed(1)}px`;
+    artigo.style.clipPath = `inset(${(q * 9).toFixed(2)}% ${(q * 5).toFixed(2)}%)`;
+  });
+
+  let imagens = [];
+  SITE.registrar({
+    medir() {
+      imagens = visiveis()
+        .map((li) => li.querySelector(".card-projeto__imagem img"))
+        .filter(Boolean)
+        .map((img) => ({ img, topo: SITE.topoAbsoluto(img.parentNode), alto: img.parentNode.offsetHeight || 1, ultimo: null }));
+    },
+    quadro(e) {
+      imagens.forEach((it) => {
+        const centro = it.topo + it.alto / 2 - e.y - e.vh / 2;
+        if (Math.abs(centro) > e.vh) return; // fora da tela
+        const d = SITE.limitar(centro / e.vh, -1, 1) * 3.5; // até 3.5% da altura (a imagem tem 8% de folga)
+        const valor = `0 ${d.toFixed(2)}%`;
+        if (valor === it.ultimo) return;
+        it.ultimo = valor;
+        it.img.style.translate = valor;
+      });
+    },
+    limpar() {
+      imagens.forEach((it) => (it.img.style.translate = ""));
+    },
+  });
 })();
